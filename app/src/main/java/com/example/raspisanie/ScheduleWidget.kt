@@ -177,8 +177,10 @@ class ScheduleWidget : AppWidgetProvider() {
         if (bmp != null) {
             rv.setImageViewBitmap(R.id.bgimg, bmp)
             rv.setViewVisibility(R.id.bgimg, View.VISIBLE)
+            rv.setViewVisibility(R.id.bggrad, View.GONE)
         } else {
             rv.setViewVisibility(R.id.bgimg, View.GONE)
+            rv.setViewVisibility(R.id.bggrad, View.VISIBLE)
         }
         return rv
     }

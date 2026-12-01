@@ -8,19 +8,96 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.RemoteViews
 import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Calendar
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(48, 96, 48, 48)
+
         val t = TextView(this)
-        t.text = "Расписание 9 Д\n\nДобавь виджет: долгое нажатие на главном экране → Виджеты → Расписание."
+        t.text = "Расписание 9 Д\n\nДобавь виджет: долгое нажатие на главном экране → Виджеты → Расписание.\n"
         t.textSize = 18f
-        t.setPadding(48, 96, 48, 48)
-        setContentView(t)
+
+        val pick = Button(this)
+        pick.text = "Выбрать фото для фона"
+        pick.setOnClickListener {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*")
+            startActivityForResult(i, 1)
+        }
+
+        val reset = Button(this)
+        reset.text = "Сбросить фон"
+        reset.setOnClickListener {
+            File(filesDir, "bg.png").delete()
+            ScheduleWidget().refresh(this)
+        }
+
+        box.addView(t)
+        box.addView(pick)
+        box.addView(reset)
+        setContentView(box)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (requestCode == 1 && resultCode == RESULT_OK) {
+            try {
+                saveBg(uri)
+                ScheduleWidget().refresh(this)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Не удалось загрузить фото", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun saveBg(uri: Uri) {
+        val w = 560
+        val h = 240
+        val o = BitmapFactory.Options()
+        o.inJustDecodeBounds = true
+        contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, o) }
+        var s = 1
+        while (o.outWidth / s > 1200) s *= 2
+        val o2 = BitmapFactory.Options()
+        o2.inSampleSize = s
+        val src = contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, o2) }
+            ?: throw Exception("decode")
+
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out)
+        val scale = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
+        val m = Matrix()
+        m.postScale(scale, scale)
+        m.postTranslate((w - src.width * scale) / 2, (h - src.height * scale) / 2)
+        val path = Path()
+        path.addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 40f, 40f, Path.Direction.CW)
+        cv.clipPath(path)
+        cv.drawBitmap(src, m, Paint(Paint.ANTI_ALIAS_FLAG))
+        cv.drawColor(0x66000000)
+        FileOutputStream(File(filesDir, "bg.png")).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
 
@@ -94,10 +171,19 @@ class ScheduleWidget : AppWidgetProvider() {
             val it = rest.getOrNull(i)
             rv.setTextViewText(ids[i], if (it != null) "${it.subject}  ${fmt(it.start)}" else "")
         }
+
+        val f = File(c.filesDir, "bg.png")
+        val bmp = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+        if (bmp != null) {
+            rv.setImageViewBitmap(R.id.bgimg, bmp)
+            rv.setViewVisibility(R.id.bgimg, View.VISIBLE)
+        } else {
+            rv.setViewVisibility(R.id.bgimg, View.GONE)
+        }
         return rv
     }
 
-    private fun refresh(c: Context) {
+    fun refresh(c: Context) {
         val m = AppWidgetManager.getInstance(c)
         val ids = m.getAppWidgetIds(ComponentName(c, ScheduleWidget::class.java))
         if (ids.isEmpty()) return

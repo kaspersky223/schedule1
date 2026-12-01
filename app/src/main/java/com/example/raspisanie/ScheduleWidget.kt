@@ -281,23 +281,48 @@ class ScheduleWidget : AppWidgetProvider() {
 
         var list: List<Sched.Item> = emptyList()
         var idx = -1
+        var head = "СЛЕДУЮЩИЙ УРОК"
         var label = ""
+
         if (Sched.isSchool(day)) {
             list = Sched.lessons(day)
-            idx = list.indexOfFirst { it.end > now }
-            if (idx >= 0) label = if (list[idx].start <= now) "Идёт сейчас" else "Сегодня"
+            val cur = list.indexOfFirst { now >= it.start && now < it.end }
+            if (cur >= 0) {
+                // Идёт урок
+                idx = cur
+                head = "СЕЙЧАС УРОК"
+                label = "Закончится через ${list[cur].end - now} мин"
+            } else {
+                val nx = list.indexOfFirst { it.start > now }
+                if (nx >= 0) {
+                    idx = nx
+                    if (nx > 0) {
+                        // Перемена
+                        head = "СЕЙЧАС ПЕРЕМЕНА"
+                        label = "Урок начнётся через ${list[nx].start - now} мин"
+                    } else {
+                        // До первого урока
+                        head = "СЛЕДУЮЩИЙ УРОК"
+                        label = "Начнётся через ${list[nx].start - now} мин"
+                    }
+                }
+            }
         }
+
         if (idx < 0) {
+            // Уроки закончились или выходной: показываем ближайший учебный день
             var d = day
             var add = 0
             do { d = d % 7 + 1; add++ } while (!Sched.isSchool(d))
             list = Sched.lessons(d)
             idx = 0
+            head = "СЛЕДУЮЩИЙ УРОК"
             label = if (add == 1) "Завтра" else Sched.dayNames[d] ?: ""
         }
 
         val next = list[idx]
         val rv = RemoteViews(c.packageName, R.layout.widget)
+        rv.setTextViewText(R.id.head, head)
         rv.setTextViewText(R.id.title, next.subject)
         rv.setTextViewText(R.id.time, "${Sched.fmt(next.start)} – ${Sched.fmt(next.end)}")
         rv.setTextViewText(R.id.label, label)

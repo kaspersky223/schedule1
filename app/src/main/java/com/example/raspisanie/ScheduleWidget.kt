@@ -22,6 +22,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -274,15 +275,26 @@ class MainActivity : Activity() {
 
 class ScheduleWidget : AppWidgetProvider() {
 
+    private var nextAt = 0L
+
     private fun build(c: Context): RemoteViews {
         val cal = Calendar.getInstance()
+        val nowMs = System.currentTimeMillis()
         val day = cal.get(Calendar.DAY_OF_WEEK)
         val now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val z = Calendar.getInstance()
+        z.set(Calendar.HOUR_OF_DAY, 0)
+        z.set(Calendar.MINUTE, 0)
+        z.set(Calendar.SECOND, 0)
+        z.set(Calendar.MILLISECOND, 0)
+        val dayStart = z.timeInMillis
 
         var list: List<Sched.Item> = emptyList()
         var idx = -1
         var head = "СЛЕДУЮЩИЙ УРОК"
         var label = ""
+        var target = -1
+        var fmtText = ""
 
         if (Sched.isSchool(day)) {
             list = Sched.lessons(day)
@@ -291,19 +303,21 @@ class ScheduleWidget : AppWidgetProvider() {
                 // Идёт урок
                 idx = cur
                 head = "СЕЙЧАС УРОК"
-                label = "Закончится через ${list[cur].end - now} мин"
+                target = list[cur].end
+                fmtText = "Закончится через %s"
             } else {
                 val nx = list.indexOfFirst { it.start > now }
                 if (nx >= 0) {
                     idx = nx
+                    target = list[nx].start
                     if (nx > 0) {
                         // Перемена
                         head = "СЕЙЧАС ПЕРЕМЕНА"
-                        label = "Урок начнётся через ${list[nx].start - now} мин"
+                        fmtText = "Урок начнётся через %s"
                     } else {
                         // До первого урока
                         head = "СЛЕДУЮЩИЙ УРОК"
-                        label = "Начнётся через ${list[nx].start - now} мин"
+                        fmtText = "Начнётся через %s"
                     }
                 }
             }
@@ -325,13 +339,26 @@ class ScheduleWidget : AppWidgetProvider() {
         rv.setTextViewText(R.id.head, head)
         rv.setTextViewText(R.id.title, next.subject)
         rv.setTextViewText(R.id.time, "${Sched.fmt(next.start)} – ${Sched.fmt(next.end)}")
-        rv.setTextViewText(R.id.label, label)
-        val rest = list.drop(idx + 1).take(3)
-        val ids = intArrayOf(R.id.l1, R.id.l2, R.id.l3)
-        for (i in 0..2) {
-            val it = rest.getOrNull(i)
-            rv.setTextViewText(ids[i], if (it != null) "${it.subject}  ${Sched.fmt(it.start)}" else "")
+
+        if (target >= 0) {
+            // Живой таймер обратного отсчёта (идёт сам, без обновлений)
+            val boundary = dayStart + target * 60000L
+            val remain = boundary - nowMs
+            rv.setChronometerCountDown(R.id.chrono, true)
+            rv.setChronometer(R.id.chrono, SystemClock.elapsedRealtime() + remain, fmtText, true)
+            rv.setViewVisibility(R.id.chrono, View.VISIBLE)
+            rv.setViewVisibility(R.id.label, View.GONE)
+            nextAt = boundary + 1000
+        } else {
+            rv.setTextViewText(R.id.label, label)
+            rv.setViewVisibility(R.id.label, View.VISIBLE)
+            rv.setViewVisibility(R.id.chrono, View.GONE)
+            nextAt = nowMs + 30 * 60000L
         }
+
+        // Все оставшиеся уроки
+        val rest = list.drop(idx + 1)
+        rv.setTextViewText(R.id.rest, rest.joinToString("\n") { "${it.subject}  ${Sched.fmt(it.start)}" })
 
         val f = File(c.filesDir, "bg.png")
         val bmp = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
@@ -357,8 +384,9 @@ class ScheduleWidget : AppWidgetProvider() {
         val pi = PendingIntent.getBroadcast(
             c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val at = maxOf(nextAt, System.currentTimeMillis() + 2000)
         (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
-            .set(AlarmManager.RTC, System.currentTimeMillis() + 60_000, pi)
+            .setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
     }
 
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = refresh(c)

@@ -57,6 +57,13 @@
                 android:layout_height="wrap_content"
                 android:textColor="#FFE9B8"
                 android:textSize="13sp" />
+            <Chronometer
+                android:id="@+id/chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFE9B8"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -72,12 +79,13 @@
                 android:text="ДАЛЬШЕ"
                 android:textColor="#E6FFFFFF"
                 android:textSize="10sp" />
-            <TextView android:id="@+id/l1" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="2" />
-            <TextView android:id="@+id/l2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="2" />
-            <TextView android:id="@+id/l3" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="2" />
+            <TextView
+                android:id="@+id/rest"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:maxLines="8" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

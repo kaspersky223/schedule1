@@ -6,12 +6,15 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object Sched {
-    class Item(val subject: String, val start: Int, val end: Int)
+    // Урок в списке: название и кабинет
+    class L(var name: String, var cab: String = "")
+
+    class Item(val subject: String, val cab: String, val start: Int, val end: Int)
 
     class Data(
         val monBells: MutableList<IntArray>,
         val otherBells: MutableList<IntArray>,
-        val days: MutableMap<Int, MutableList<String>>
+        val days: MutableMap<Int, MutableList<L>>
     ) {
         fun bells(d: Int): MutableList<IntArray> =
             if (d == Calendar.MONDAY) monBells else otherBells
@@ -33,7 +36,7 @@ object Sched {
                     st = prevEnd + 5
                     en = st + 40
                 }
-                out.add(Item(subj[i], st, en))
+                out.add(Item(subj[i].name, subj[i].cab, st, en))
                 prevEnd = en
             }
             return out
@@ -64,12 +67,14 @@ object Sched {
         fun b(vararg p: Pair<Int, Int>): MutableList<IntArray> =
             p.map { intArrayOf(it.first, it.second) }.toMutableList()
 
-        val days = HashMap<Int, MutableList<String>>()
-        days[Calendar.MONDAY] = mutableListOf("Классный час", "Труд", "Физкультура", "История Казахстана", "Алгебра", "Русская литература", "Информатика")
-        days[Calendar.TUESDAY] = mutableListOf("Геометрия", "Английский язык", "Қазақ тілі", "Всемирная история", "Биология", "Русский язык", "Химия")
-        days[Calendar.WEDNESDAY] = mutableListOf("Физика", "География", "Английский язык", "Русская литература", "Алгебра", "Қазақ тілі", "Основы права")
-        days[Calendar.THURSDAY] = mutableListOf("Геометрия", "История Казахстана", "Химия", "Қазақ тілі", "Русский язык", "Физкультура", "Биология")
-        days[Calendar.FRIDAY] = mutableListOf("География", "Физика", "Физкультура", "Русская литература", "Английский язык", "Қазақ тілі", "Алгебра")
+        fun ls(vararg n: String): MutableList<L> = n.map { L(it) }.toMutableList()
+
+        val days = HashMap<Int, MutableList<L>>()
+        days[Calendar.MONDAY] = ls("Классный час", "Труд", "Физкультура", "История Казахстана", "Алгебра", "Русская литература", "Информатика")
+        days[Calendar.TUESDAY] = ls("Геометрия", "Английский язык", "Қазақ тілі", "Всемирная история", "Биология", "Русский язык", "Химия")
+        days[Calendar.WEDNESDAY] = ls("Физика", "География", "Английский язык", "Русская литература", "Алгебра", "Қазақ тілі", "Основы права")
+        days[Calendar.THURSDAY] = ls("Геометрия", "История Казахстана", "Химия", "Қазақ тілі", "Русский язык", "Физкультура", "Биология")
+        days[Calendar.FRIDAY] = ls("География", "Физика", "Физкультура", "Русская литература", "Английский язык", "Қазақ тілі", "Алгебра")
 
         return Data(
             b(480 to 500, 505 to 545, 555 to 595, 600 to 640, 650 to 690, 695 to 735, 740 to 780),
@@ -109,12 +114,16 @@ object Sched {
             }
             return l
         }
-        val days = HashMap<Int, MutableList<String>>()
+        val days = HashMap<Int, MutableList<L>>()
         val dj = o.getJSONObject("days")
         for (k in dj.keys()) {
             val a = dj.getJSONArray(k)
-            val l = ArrayList<String>()
-            for (i in 0 until a.length()) l.add(a.getString(i))
+            val l = ArrayList<L>()
+            for (i in 0 until a.length()) {
+                val e = a.get(i)
+                if (e is JSONObject) l.add(L(e.optString("n", ""), e.optString("c", "")))
+                else l.add(L(e.toString(), ""))
+            }
             days[k.toInt()] = l
         }
         return Data(bells(o.getJSONArray("monBells")), bells(o.getJSONArray("otherBells")), days)
@@ -132,7 +141,7 @@ object Sched {
         val dj = JSONObject()
         for ((k, v) in d.days) {
             val a = JSONArray()
-            for (s in v) a.put(s)
+            for (s in v) a.put(JSONObject().put("n", s.name).put("c", s.cab))
             dj.put(k.toString(), a)
         }
         o.put("days", dj)

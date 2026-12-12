@@ -125,6 +125,8 @@ class MainActivity : Activity() {
         btn(box, "Сбросить фон виджета") {
             File(filesDir, "bg.png").delete()
             ScheduleWidget().refresh(this)
+        }        btn(box, "🎨 Цвета виджета") {
+            startActivity(Intent(this, ThemeActivity::class.java))
         }
         btn(box, "Фото для фона приложения") { pick(2) }
         btn(box, "Анимированный фон (убрать фото)") {

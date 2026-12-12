@@ -204,7 +204,7 @@ class EditorActivity : Activity() {
             row.addView(n)
 
             val et = EditText(this)
-            et.setText(name)
+            et.setText(name.name)
             et.setTextColor(Color.WHITE)
             et.setHintTextColor(Color.argb(120, 255, 255, 255))
             et.hint = "Название урока"
@@ -213,7 +213,7 @@ class EditorActivity : Activity() {
             et.setSingleLine(true)
             et.addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) {
-                    if (i < subj.size) subj[i] = s?.toString() ?: ""
+                    if (i < subj.size) subj[i].name = s?.toString() ?: ""
                 }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -227,7 +227,7 @@ class EditorActivity : Activity() {
             c.addView(row, LinearLayout.LayoutParams(MP, WC))
         }
         c.addView(smallBtn("+ Добавить урок", MP) {
-            subj.add("")
+            subj.add(Sched.L(""))
             render()
         })
     }
@@ -243,7 +243,7 @@ class EditorActivity : Activity() {
         for (d in Sched.dayOrder) {
             val subj = data.days[d] ?: continue
             subj.forEachIndexed { i, s ->
-                if (s.trim().isEmpty()) return "${Sched.dayNames[d]}: пустое название у урока ${i + 1}"
+                if (s.name.trim().isEmpty()) return "${Sched.dayNames[d]}: пустое название у урока ${i + 1}"
             }
         }
         return null
@@ -257,7 +257,9 @@ class EditorActivity : Activity() {
         }
         for (d in Sched.dayOrder) {
             val subj = data.days[d] ?: continue
-            for (i in subj.indices) subj[i] = subj[i].trim()
+            for (l in subj) {
+                l.name = l.name.trim()
+            }
         }
         Sched.save(this, data)
         ScheduleWidget().refresh(this)
